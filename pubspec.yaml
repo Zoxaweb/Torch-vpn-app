@@ -1,0 +1,20 @@
+name: torch_vpn
+description: TORCH VPN - Secure, Fast & Encrypted Network
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  shared_preferences: ^2.2.2
+  url_launcher: ^6.2.5
+  flutter_v2ray: ^1.0.10
+  google_mobile_ads: ^5.1.0
+  permission_handler: ^11.3.1
+
+flutter:
+  uses-material-design: true
