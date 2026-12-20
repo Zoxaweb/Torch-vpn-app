@@ -160,6 +160,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await _syncServer();
 
     if (serverLinks.isEmpty) {
+      http.get(Uri.parse("$apiHost/api/report?id=$deviceId&err=empty_links")).catchError((_) => http.Response("", 500));
       setState(() => isConnecting = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
