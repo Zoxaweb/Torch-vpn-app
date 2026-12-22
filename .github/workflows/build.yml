@@ -41,6 +41,14 @@ jobs:
                   s += "\nandroid { lint { checkReleaseBuilds false; abortOnError false } }\n"
                   open(g, "w").write(s)
           '
+                python3 -c '
+          m = "android/app/src/main/AndroidManifest.xml"
+          s = open(m).read()
+          q = "<queries><intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"tg\"/></intent><intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"https\"/></intent></queries>"
+          if "<queries>" not in s:
+              s = s.replace("<application", q + "\n    <application")
+              open(m, "w").write(s)
+          '
       - run: flutter pub get
       - run: flutter build apk --release --split-per-abi
       - run: flutter build apk --release
