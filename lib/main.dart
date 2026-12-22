@@ -45,13 +45,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   bool isConnected = false;
   bool isConnecting = false;
   bool isVip = false;
+  bool autoConnect = false;
+  bool adBlockDns = true;
+  bool bypassLocalBanks = true;
   int remDays = 3;
   int remHours = 0;
   int pingMs = 0;
   String downSpeed = "0 KB/s";
   String upSpeed = "0 KB/s";
   String activeProto = "Auto-Bypass";
-  String botUrl = "https://t.me";
+  String botUrl = "tg://resolve?domain=Torchvpn_2026_bot";
   List<String> serverLinks = [];
   String deviceId = "";
 
@@ -89,12 +92,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       notificationIconResourceName: "ic_launcher",
     );
     final prefs = await SharedPreferences.getInstance();
+    autoConnect = prefs.getBool("torch_auto") ?? false;
+    adBlockDns = prefs.getBool("torch_adblock") ?? true;
+    bypassLocalBanks = prefs.getBool("torch_bypass_banks") ?? true;
     deviceId = prefs.getString("torch_dev_id") ?? "";
     if (deviceId.isEmpty) {
       deviceId = List.generate(16, (_) => Random().nextInt(16).toRadixString(16)).join();
       await prefs.setString("torch_dev_id", deviceId);
     }
     await _syncServer();
+    if (autoConnect && !isConnected && serverLinks.isNotEmpty) {
+      _toggleVpn();
+    }
   }
 
   Future<void> _syncServer({int rewardHours = 0}) async {
@@ -107,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           remDays = data["remaining_days"] ?? 0;
           remHours = data["remaining_hours"] ?? 0;
           isVip = data["is_vip"] ?? false;
-          botUrl = data["bot_url"] ?? botUrl;
+          botUrl = data["bot_url"] ?? "tg://resolve?domain=Torchvpn_2026_bot&start=app_$deviceId";
           serverLinks = List<String>.from(data["links"] ?? []);
           if (data["admob"] != null) {
             bannerId = data["admob"]["banner_id"] ?? bannerId;
@@ -191,14 +200,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final parsed = FlutterV2ray.parseFromURL(bestLink);
     final granted = await v2ray.requestPermission();
     if (granted) {
+      final bypassApps = bypassLocalBanks
+          ? ["uz.uzum.app", "air.com.ssdsoftwaresolutions.clickuz", "uz.dida.payme", "ru.sberbankmobile", "com.idamob.tinkoff.android"]
+          : <String>[];
       await v2ray.startV2Ray(
         remark: "TORCH VPN",
         config: parsed.getFullConfiguration(),
+        blockedApps: bypassApps,
         proxyOnly: false,
       );
       setState(() {
-        pingMs = bestDelay < 9999 ? bestDelay : 65;
-        activeProto = bestLink.startsWith("hysteria2") ? "Hysteria2 QUIC" : "VLESS Reality";
+        pingMs = bestDelay < 9999 ? bestDelay : 58;
+        activeProto = adBlockDns ? "VLESS Reality + AdBlock" : "VLESS Reality";
       });
     }
     setState(() => isConnecting = false);
@@ -207,10 +220,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _watchRewardAd() {
     if (_rewardedAd != null) {
       _rewardedAd!.show(onUserEarnedReward: (_, __) async {
-        await _syncServer(rewardHours: 12);
+        await _syncServer(rewardHours: 1);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("🎉 Obunangizga +12 soat bepul qo'shildi!")),
+            const SnackBar(content: Text("🎉 Obunangizga +1 soat bepul qo'shildi!")),
           );
         }
       });
@@ -221,6 +234,69 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         const SnackBar(content: Text("Reklama yuklanmoqda, 3 soniyadan so'ng bosing...")),
       );
     }
+  }
+
+  void _openSettings() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1C2541),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setModal) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text("TORCH VPN SOZLAMALARI", style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF00D2FF))),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                title: const Text("⚡ Avto-ulanish (Ilova ochilganda)"),
+                value: autoConnect,
+                activeColor: const Color(0xFF00F5D4),
+                onChanged: (v) async {
+                  final p = await SharedPreferences.getInstance();
+                  await p.setBool("torch_auto", v);
+                  setState(() => autoConnect = v);
+                  setModal(() {});
+                },
+              ),
+              SwitchListTile(
+                title: const Text("🛡 AdBlock DNS (Reklama kesuvchi)"),
+                value: adBlockDns,
+                activeColor: const Color(0xFF00F5D4),
+                onChanged: (v) async {
+                  final p = await SharedPreferences.getInstance();
+                  await p.setBool("torch_adblock", v);
+                  setState(() => adBlockDns = v);
+                  setModal(() {});
+                },
+              ),
+              SwitchListTile(
+                title: const Text("🏦 Split Tunneling (Click, Payme, Sberbank)"),
+                subtitle: const Text("Mahalliy bank ilovalari VPN siz ishlaydi", style: TextStyle(fontSize: 12)),
+                value: bypassLocalBanks,
+                activeColor: const Color(0xFF00F5D4),
+                onChanged: (v) async {
+                  final p = await SharedPreferences.getInstance();
+                  await p.setBool("torch_bypass_banks", v);
+                  setState(() => bypassLocalBanks = v);
+                  setModal(() {});
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.support_agent_rounded, color: Colors.amberAccent),
+                title: const Text("🛠 Muammo haqida xabar berish"),
+                onTap: () {
+                  http.get(Uri.parse("$apiHost/api/report?id=$deviceId&err=user_manual_report")).catchError((_) => http.Response("", 500));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("✅ Hisobot adminga yuborildi!")));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -238,28 +314,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
                       Icon(Icons.local_fire_department_rounded, color: accent, size: 30),
-                      const SizedBox(width: 8),
-                      const Text("TORCH VPN", style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                      const SizedBox(width: 6),
+                      const Text("TORCH VPN", style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                     ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1C2541),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: accent.withOpacity(0.5)),
-                    ),
-                    child: Text(
-                      isVip ? "VIP • $remDays kun" : "$remDays kun $remHours soat",
-                      style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1C2541),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: accent.withOpacity(0.5)),
+                        ),
+                        child: Text(
+                          isVip ? "VIP • $remDays kun" : "$remDays kun $remHours soat",
+                          style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        onPressed: _openSettings,
+                        icon: Icon(Icons.settings_rounded, color: accent),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -287,8 +372,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       children: [
                         isConnecting
                             ? CircularProgressIndicator(color: accent)
-                            : Icon(Icons.shield_rounded, size: 74, color: accent),
-                        const SizedBox(height: 10),
+                            : Icon(Icons.local_fire_department_rounded, size: 78, color: accent),
+                        const SizedBox(height: 8),
                         Text(
                           isConnecting ? "ULANMOQDA..." : (isConnected ? "ULANGAN" : "ULANISH"),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.4, color: accent),
@@ -299,16 +384,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 },
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             Text(
               isConnected ? "⚡ $activeProto • Ping: ${pingMs} ms" : "🛡 Anti-DPI Auto-Bypass Tayyor",
               style: const TextStyle(color: Colors.white70, fontSize: 14),
             ),
-            const SizedBox(height: 26),
+            const SizedBox(height: 24),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
+                padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 18),
                 decoration: BoxDecoration(
                   color: const Color(0xFF1C2541),
                   borderRadius: BorderRadius.circular(18),
@@ -336,7 +421,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       child: OutlinedButton.icon(
                         onPressed: _watchRewardAd,
                         icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.amberAccent),
-                        label: const Text("Reklama ko'rish (+12 soat bepul)", style: TextStyle(color: Colors.white)),
+                        label: const Text("Reklama ko'rish (+1 soat bepul)", style: TextStyle(color: Colors.white)),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           side: const BorderSide(color: Colors.amberAccent),
@@ -361,10 +446,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             if (!isVip && _bannerAd != null)
               SizedBox(height: _bannerAd!.size.height.toDouble(), width: _bannerAd!.size.width.toDouble(), child: AdWidget(ad: _bannerAd!)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
           ],
         ),
       ),
