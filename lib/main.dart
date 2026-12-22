@@ -109,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _syncServer({int rewardHours = 0}) async {
     try {
       final url = "$apiHost/api/device?id=$deviceId${rewardHours > 0 ? '&reward=$rewardHours' : ''}";
-      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         setState(() {
@@ -189,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final results = await Future.wait(serverLinks.map((link) async {
       try {
         final parser = FlutterV2ray.parseFromURL(link);
-        final d = await v2ray.getServerDelay(config: parser.getFullConfiguration()).timeout(const Duration(seconds: 3));
+        final d = await v2ray.getServerDelay(config: parser.getFullConfiguration()).timeout(const Duration(seconds: 8));
         return MapEntry(link, (d > 0) ? d : 9999);
       } catch (_) {
         return MapEntry(link, 9999);
@@ -202,7 +202,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       }
     }
 
-    final parsed = FlutterV2ray.parseFromURL(bestLink);
+        final parsed = FlutterV2ray.parseFromURL(bestLink);
+    var fullCfg = jsonDecode(parsed.getFullConfiguration());
+    if (fullCfg["outbounds"] != null && fullCfg["outbounds"].isNotEmpty) {
+      fullCfg["outbounds"][0]["mux"] = {"enabled": true, "concurrency": 8};
+    }
     final granted = await v2ray.requestPermission();
     if (granted) {
       final bypassApps = bypassLocalBanks
@@ -210,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           : <String>[];
       await v2ray.startV2Ray(
         remark: "TORCH VPN",
-        config: parsed.getFullConfiguration(),
+        config: jsonEncode(fullCfg),
         blockedApps: bypassApps,
         proxyOnly: false,
       );
