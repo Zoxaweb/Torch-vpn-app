@@ -14,54 +14,39 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
       - run: flutter create --org com.torchvpn --project-name torch_vpn --platforms android .
-      - name: Configure Android Manifest & Icon
-        run: |
-          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26
-          printf '<vector xmlns:android="http://https://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#0B132B" android:pathData="M0,0h108v108h-108z"/></vector>\n' > android/app/src/main/res/drawable/ic_torch_bg.xml
-          printf '<vector xmlns:android="http://https://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#00D2FF" android:pathData="M54,24 C46,35 44,44 50,52 C48,47 51,42 54,39 C56,44 54,48 56,52 C62,45 61,34 54,24 Z"/><path android:fillColor="#00F5D4" android:pathData="M46,55 L62,55 L58,82 L50,82 Z"/></vector>\n' > android/app/src/main/res/drawable/ic_torch_fg.xml
-          printf '<adaptive-icon xmlns:android="http://https://android.com"><background android:drawable="@drawable/ic_torch_bg"/><foreground android:drawable="@drawable/ic_torch_fg"/></adaptive-icon>\n' > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          python3 -c '
-          p = "android/app/src/main/AndroidManifest.xml"
-          t = open(p).read()
-          perms = "<uses-permission android:name=\"android.permission.INTERNET\"/><uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/><uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/><uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/><uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"/>"
-          t = t.replace("<application", perms + "\n    <application")
-          t = t.replace("android:label=\"torch_vpn\"", "android:label=\"TORCH VPN\"")
-          admob = "<meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"ca-app-pub-3940256099942544~3347511713\"/>"
-          t = t.replace("</application>", admob + "\n    </application>")
-          open(p, "w").write(t)
-          '
-          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' android/app/build.gradle* 2>/dev/null || true
-                sed -i "s/org.jetbrains.kotlin.android\" version \"[0-9.]*\"/org.jetbrains.kotlin.android\" version \"1.9.24\"/g" android/settings.gradle* 2>/dev/null || true
-          sed -i "s/kotlin_version = '[0-9.]*'/kotlin_version = '1.9.24'/g" android/build.gradle* 2>/dev/null || true
-                python3 -c '
-          import glob
-          for g in glob.glob("android/app/build.gradle*"):
-              s = open(g).read()
-              if "lint" not in s:
-                  s += "\nandroid { lint { checkReleaseBuilds false; abortOnError false } }\n"
-                  open(g, "w").write(s)
-          '
-                python3 -c '
-          m = "android/app/src/main/AndroidManifest.xml"
-          s = open(m).read()
-          q = "<queries><intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"tg\"/></intent><intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"https\"/></intent></queries>"
-          if "<queries>" not in s:
-              s = s.replace("<application", q + "\n    <application")
-              open(m, "w").write(s)
-          '
-            - name: Apply Custom Torch Logo
+      - name: Configure Android Manifest, Icon & Gradle
         run: |
           pip install pillow -q
           python3 -c '
           from PIL import Image
-          import os
+          import os, glob
+
           im = Image.open("assets/icon/torch_logo.png")
           for folder, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
               d = f"android/app/src/main/res/{folder}"
               os.makedirs(d, exist_ok=True)
               im.resize((sz, sz), Image.LANCZOS).save(f"{d}/ic_launcher.png")
+
+          p = "android/app/src/main/AndroidManifest.xml"
+          t = open(p).read()
+          q = "<queries><intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"tg\"/></intent><intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"https\"/></intent></queries>"
+          perms = "<uses-permission android:name=\"android.permission.INTERNET\"/><uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/><uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/><uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/><uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"/>"
+          t = t.replace("<application", q + "\n    " + perms + "\n    <application")
+          t = t.replace("android:label=\"torch_vpn\"", "android:label=\"TORCH VPN\"")
+          admob = "<meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"ca-app-pub-3940256099942544~3347511713\"/>"
+          t = t.replace("</application>", admob + "\n    </application>")
+          open(p, "w").write(t)
+
+          for g in glob.glob("android/app/build.gradle*"):
+              s = open(g).read()
+              if "checkReleaseBuilds" not in s:
+                  s += "\nandroid { lint { checkReleaseBuilds false; abortOnError false } }\n"
+                  open(g, "w").write(s)
           '
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' android/app/build.gradle* 2>/dev/null || true
+          sed -i 's/org.jetbrains.kotlin.android" version "[0-9.]*"/org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle* 2>/dev/null || true
+          sed -i "s/kotlin_version = '[0-9.]*'/kotlin_version = '1.9.24'/g" android/build.gradle* 2>/dev/null || true
       - run: flutter pub get
       - run: flutter build apk --release --split-per-abi
       - run: flutter build apk --release
