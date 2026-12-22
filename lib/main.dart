@@ -244,16 +244,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _openSettings() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: const Color(0xFF1C2541),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) => StatefulBuilder(
         builder: (ctx, setModal) => Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text("TORCH VPN SOZLAMALARI", style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF00D2FF))),
-              const SizedBox(height: 12),
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4))),
+              const SizedBox(height: 14),
+              const Text("TORCH VPN SOZLAMALARI", style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: Color(0xFF00D2FF))),
+              const SizedBox(height: 10),
               SwitchListTile(
                 title: const Text("⚡ Avto-ulanish (Ilova ochilganda)"),
                 value: autoConnect,
@@ -277,8 +280,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 },
               ),
               SwitchListTile(
-                title: const Text("🏦 Split Tunneling (Click, Payme, Sberbank)"),
-                subtitle: const Text("Mahalliy bank ilovalari VPN siz ishlaydi", style: TextStyle(fontSize: 12)),
+                title: const Text("🏦 Split Tunneling (Bank ilovalari)"),
+                subtitle: const Text("Click, Payme, Uzum, Sberbank VPN siz ishlaydi", style: TextStyle(fontSize: 12)),
                 value: bypassLocalBanks,
                 activeColor: const Color(0xFF00F5D4),
                 onChanged: (v) async {
@@ -289,13 +292,42 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 },
               ),
               ListTile(
+                leading: const Icon(Icons.sync_rounded, color: Color(0xFF00F5D4)),
+                title: const Text("🔄 Serverlarni qayta tekshirish"),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await _syncServer();
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("✅ Eng kuchli serverlar yangilandi!")));
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.support_agent_rounded, color: Colors.amberAccent),
-                title: const Text("🛠 Muammo haqida xabar berish"),
+                title: const Text("🛠 Texnik yordamga xabar yuborish"),
                 onTap: () {
                   http.get(Uri.parse("$apiHost/api/report?id=$deviceId&err=user_manual_report")).catchError((_) => http.Response("", 500));
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("✅ Hisobot adminga yuborildi!")));
                 },
+              ),
+              const Divider(color: Colors.white12, height: 22),
+              InkWell(
+                onTap: () => launchUrl(Uri.parse(botUrl), mode: LaunchMode.externalApplication),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(Icons.telegram, color: Color(0xFF00D2FF), size: 20),
+                      SizedBox(width: 8),
+                      Text("Telegram Bot: @Torchvpn_2026_bot", style: TextStyle(color: Color(0xFF00D2FF), fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () => launchUrl(Uri.parse("$apiHost/privacy"), mode: LaunchMode.externalApplication),
+                child: const Text("🌐 Veb-sayt va Maxfiylik siyosati • v2.1", style: TextStyle(color: Colors.white54, fontSize: 12, decoration: TextDecoration.underline)),
               ),
             ],
           ),
