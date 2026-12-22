@@ -186,15 +186,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     String bestLink = serverLinks.first;
     int bestDelay = 9999;
-    for (final link in serverLinks) {
+    final results = await Future.wait(serverLinks.map((link) async {
       try {
         final parser = FlutterV2ray.parseFromURL(link);
-        final d = await v2ray.getServerDelay(config: parser.getFullConfiguration());
-        if (d > 0 && d < bestDelay) {
-          bestDelay = d;
-          bestLink = link;
-        }
-      } catch (_) {}
+        final d = await v2ray.getServerDelay(config: parser.getFullConfiguration()).timeout(const Duration(seconds: 3));
+        return MapEntry(link, (d > 0) ? d : 9999);
+      } catch (_) {
+        return MapEntry(link, 9999);
+      }
+    }));
+    for (final entry in results) {
+      if (entry.value < bestDelay) {
+        bestDelay = entry.value;
+        bestLink = entry.key;
+      }
     }
 
     final parsed = FlutterV2ray.parseFromURL(bestLink);
