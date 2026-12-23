@@ -101,13 +101,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() => isConnecting = true);
     await _syncServer();
     if (serverLinks.isEmpty) { setState(() => isConnecting = false); return; }
-    String best = serverLinks.first; int bestMs = 99999;
-    await Future.wait(serverLinks.map((lnk) async {
-      try {
-        final ms = await _v2.getServerDelay(config: FlutterV2ray.parseFromURL(lnk).getFullConfiguration()).timeout(const Duration(seconds: 6));
-        if (ms > 0 && ms < bestMs) { bestMs = ms; best = lnk; }
-      } catch (_) {}
-    }));
+    String best = serverLinks.firstWhere((l) => l.contains(':8443'), orElse: () => serverLinks.first);
     final cfg = jsonDecode(FlutterV2ray.parseFromURL(best).getFullConfiguration());
     cfg['dns'] = {'servers': [adBlockDns ? '94.140.14.14' : '1.1.1.1', '8.8.8.8']};
     if (cfg['outbounds'] != null && cfg['outbounds'].isNotEmpty) { cfg['outbounds'][0].remove('mux'); cfg['outbounds'].add({'protocol': 'freedom', 'tag': 'direct'}); }
