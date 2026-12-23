@@ -96,22 +96,48 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     RewardedAd.load(adUnitId: rewardId, request: const AdRequest(), rewardedAdLoadCallback: RewardedAdLoadCallback(onAdLoaded: (ad) => _rewardedAd = ad, onAdFailedToLoad: (_) {}));
   }
   Future<void> _toggleVpn() async {
-    if (isConnected) { await _v2.stopV2Ray(); _pingTimer?.cancel(); setState(() { isConnected = false; livePing = 0; }); return; }
-    if (!isVip && _interstitialAd != null) { _interstitialAd!.show(); _interstitialAd = null; _loadAds(); }
-    setState(() => isConnecting = true);
-    await _syncServer();
-    if (serverLinks.isEmpty) { setState(() => isConnecting = false); return; }
-    String best = serverLinks.firstWhere((l) => l.contains(':8443'), orElse: () => serverLinks.first);
-    final cfg = jsonDecode(FlutterV2ray.parseFromURL(best).getFullConfiguration());
-    cfg['dns'] = {'servers': [adBlockDns ? '94.140.14.14' : '1.1.1.1', '8.8.8.8']};
-    if (cfg['outbounds'] != null && cfg['outbounds'].isNotEmpty) { cfg['outbounds'][0].remove('mux'); cfg['outbounds'].add({'protocol': 'freedom', 'tag': 'direct'}); }
-    cfg['routing'] = {'domainStrategy': 'IPIfNonMatch', 'rules': [{'type': 'field', 'domain': ['domain:ru', 'domain:uz'], 'outboundTag': 'direct'}]};
-    if (await _v2.requestPermission()) {
+    try {
+      if (isConnected) {
+        await _v2.stopV2Ray();
+        _pingTimer?.cancel();
+        setState(() { isConnected = false; livePing = 0; });
+        return;
+      }
+      if (!isVip && _interstitialAd != null) { _interstitialAd!.show(); _interstitialAd = null; _loadAds(); }
+      setState(() => isConnecting = true);
+      await _syncServer();
+      if (serverLinks.isEmpty) {
+        setState(() => isConnecting = false);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Server havolasi bo\'sh keldi!')));
+        return;
+      }
+      String best = serverLinks.firstWhere((l) => l.contains(':8443'), orElse: () => serverLinks.first);
+      final parsed = FlutterV2ray.parseFromURL(best);
+      final cfg = jsonDecode(parsed.getFullConfiguration());
+      cfg['dns'] = {'servers': [adBlockDns ? '94.140.14.14' : '1.1.1.1', '8.8.8.8']};
+      if (cfg['outbounds'] != null && cfg['outbounds'].isNotEmpty) {
+        cfg['outbounds'][0].remove('mux');
+        cfg['outbounds'].add({'protocol': 'freedom', 'tag': 'direct'});
+      }
+      cfg['routing'] = {'domainStrategy': 'IPIfNonMatch', 'rules': [{'type': 'field', 'domain': ['domain:ru', 'domain:uz'], 'outboundTag': 'direct'}]};
+      final ok = await _v2.requestPermission();
+      if (!ok) {
+        setState(() => isConnecting = false);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('VPN ruxsati berilmadi!')));
+        return;
+      }
       setState(() => activeName = best.contains(':8443') ? 'RU Yandex Reality' : 'Global Reality');
-      await _v2.startV2Ray(remark: 'TORCH VPN', config: jsonEncode(cfg), blockedApps: bypassLocalBanks ? ['ru.sberbankmobile', 'com.idamob.tinkoff.android', 'uz.dido.payme', 'air.com.ssdsoftwaresolutions.clickuz', 'uz.uzum.app'] : null);
+      await _v2.startV2Ray(
+        remark: 'TORCH VPN',
+        config: jsonEncode(cfg),
+        blockedApps: bypassLocalBanks ? ['ru.sberbankmobile', 'com.idamob.tinkoff.android', 'uz.dido.payme', 'air.com.ssdsoftwaresolutions.clickuz', 'uz.uzum.app'] : null,
+      );
       setState(() { isConnected = true; isConnecting = false; });
       _startLivePing();
-    } else { setState(() => isConnecting = false); }
+    } catch (e) {
+      setState(() => isConnecting = false);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xato: $e')));
+    }
   }
 
   void _openSettings() {
