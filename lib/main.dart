@@ -51,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _startLivePing() {
     _pingTimer?.cancel();
     _pingTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
-      if (!isConnected || !mounted) return;
+      if (!mounted) return;
       final sw = Stopwatch()..start();
       try {
         final s = await Socket.connect(serverIp, 443, timeout: const Duration(milliseconds: 900));
@@ -153,7 +153,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         const SizedBox(height: 20),
         Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0xFF141B2D), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [
           Text(isConnected ? '🛡 $activeName' : '⚡ Reality Auto tayyor', style: const TextStyle(color: Colors.white70, fontSize: 13)),
-          if (isConnected) ...[const SizedBox(width: 10), Icon(Icons.speed_rounded, size: 16, color: pc), const SizedBox(width: 4), Text(livePing > 0 ? '$livePing ms' : '...', style: TextStyle(color: pc, fontWeight: FontWeight.bold))],
+          if (true) ...[const SizedBox(width: 10), Icon(Icons.speed_rounded, size: 16, color: pc), const SizedBox(width: 4), Text(livePing > 0 ? '$livePing ms' : '...', style: TextStyle(color: pc, fontWeight: FontWeight.bold))],
         ])),
         const Spacer(),
         if (!isVip) Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6), child: SizedBox(width: double.infinity, height: 46, child: OutlinedButton.icon(onPressed: () { if (_rewardedAd != null) { _rewardedAd!.show(onUserEarnedReward: (_, __) => _syncServer(reward: true)); _rewardedAd = null; _loadAds(); } else { _loadAds(); } }, icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.amber), label: const Text("Reklama ko'rish (+1 soat)", style: TextStyle(color: Colors.white))))),
