@@ -111,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final cfg = jsonDecode(FlutterV2ray.parseFromURL(best).getFullConfiguration());
     cfg['dns'] = {'servers': [adBlockDns ? '94.140.14.14' : '1.1.1.1', '8.8.8.8']};
     if (cfg['outbounds'] != null && cfg['outbounds'].isNotEmpty) { cfg['outbounds'][0].remove('mux'); cfg['outbounds'].add({'protocol': 'freedom', 'tag': 'direct'}); }
-    cfg['routing'] = {'domainStrategy': 'IPIfNonMatch', 'rules': [{'type': 'field', 'domain': ['regexp:.*\\\\.ru$', 'regexp:.*\\\\.uz$'], 'outboundTag': 'direct'}]};
+    cfg['routing'] = {'domainStrategy': 'IPIfNonMatch', 'rules': [{'type': 'field', 'domain': ['domain:ru', 'domain:uz'], 'outboundTag': 'direct'}]};
     if (await _v2.requestPermission()) {
       setState(() => activeName = best.contains(':8443') ? 'RU Yandex Reality' : 'Global Reality');
       await _v2.startV2Ray(remark: 'TORCH VPN', config: jsonEncode(cfg), blockedApps: bypassLocalBanks ? ['ru.sberbankmobile', 'com.idamob.tinkoff.android', 'uz.dido.payme', 'air.com.ssdsoftwaresolutions.clickuz', 'uz.uzum.app'] : null);
