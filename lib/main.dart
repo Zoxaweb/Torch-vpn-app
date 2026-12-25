@@ -24,7 +24,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
   final String serverIp = '94.156.' + '116.158';
-  late final String apiHost = 'https://harper-did-reservations-lane.trycloudflare.com';
+  late final String apiHost = 'http://$serverIp:8080';
   late final FlutterV2ray _v2;
   String deviceId = '', botUrl = 'tg://resolve?domain=Torchvpn_2026_bot', activeName = 'Reality Auto';
   bool isConnected = false, isConnecting = false, isVip = false, autoConnect = false, adBlockDns = true, bypassLocalBanks = true;
