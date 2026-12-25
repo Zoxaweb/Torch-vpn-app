@@ -26,7 +26,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final String serverIp = '94.156.' + '116.158';
   late final String apiHost = 'http://$serverIp:8080';
   late final FlutterV2ray _v2;
-  String deviceId = '', botUrl = 'tg://resolve?domain=Torchvpn_2026_bot', activeName = 'Reality Auto';
+  String deviceId = '', botUrl = 'tg://resolve?domain=Torchvpn_2026_bot', activeName = 'Reality Auto', stepText = '1. BOSHLANMOQDA...';
   bool isConnected = false, isConnecting = false, isVip = false, autoConnect = false, adBlockDns = true, bypassLocalBanks = true;
   int remDays = 3, remHours = 0, livePing = 0;
   Timer? _pingTimer;
@@ -103,40 +103,40 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         setState(() { isConnected = false; livePing = 0; });
         return;
       }
-      if (!isVip && _interstitialAd != null) { _interstitialAd!.show(); _interstitialAd = null; _loadAds(); }
-      setState(() => isConnecting = true);
-      await _syncServer();
+      setState(() { isConnecting = true; stepText = '1. KALIT OLINMOQDA...'; });
+      await _syncServer().timeout(const Duration(seconds: 8));
       if (serverLinks.isEmpty) {
         setState(() => isConnecting = false);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Server havolasi bo\'sh keldi!')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Server havolasi kelmadi!')));
         return;
       }
       String best = serverLinks.firstWhere((l) => l.contains(':8443'), orElse: () => serverLinks.first);
       final parsed = FlutterV2ray.parseFromURL(best);
       final cfg = jsonDecode(parsed.getFullConfiguration());
-      cfg['dns'] = {'servers': [adBlockDns ? '94.140.14.14' : '1.1.1.1', '8.8.8.8']};
+      cfg['dns'] = {'servers': ['1.1.1.1', '8.8.8.8']};
       if (cfg['outbounds'] != null && cfg['outbounds'].isNotEmpty) {
         cfg['outbounds'][0].remove('mux');
-        cfg['outbounds'].add({'protocol': 'freedom', 'tag': 'direct'});
       }
-      cfg['routing'] = {'domainStrategy': 'IPIfNonMatch', 'rules': [{'type': 'field', 'domain': ['domain:ru', 'domain:uz'], 'outboundTag': 'direct'}]};
-      final ok = await _v2.requestPermission();
+      setState(() => stepText = '2. RUXSAT TEKSHIRUVI...');
+      final ok = await _v2.requestPermission().timeout(const Duration(seconds: 8), onTimeout: () => true);
       if (!ok) {
         setState(() => isConnecting = false);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('VPN ruxsati berilmadi!')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('VPN ruxsati rad etildi!')));
         return;
       }
-      setState(() => activeName = best.contains(':8443') ? 'RU Yandex Reality' : 'Global Reality');
+      setState(() {
+        stepText = '3. YADRO YONMOQDA...';
+        activeName = best.contains(':8443') ? 'RU Yandex Reality' : 'Global Reality';
+      });
       await _v2.startV2Ray(
         remark: 'TORCH VPN',
         config: jsonEncode(cfg),
-        blockedApps: bypassLocalBanks ? ['ru.sberbankmobile', 'com.idamob.tinkoff.android', 'uz.dido.payme', 'air.com.ssdsoftwaresolutions.clickuz', 'uz.uzum.app'] : null,
-      );
+      ).timeout(const Duration(seconds: 8));
       setState(() { isConnected = true; isConnecting = false; });
       _startLivePing();
     } catch (e) {
       setState(() => isConnecting = false);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xato: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text('Sabab: $e')));
     }
   }
 
@@ -174,7 +174,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         GestureDetector(onTap: _toggleVpn, child: AnimatedBuilder(animation: _pulseCtrl, builder: (_, __) => Container(
           width: 195 + (_pulseCtrl.value * 12), height: 195 + (_pulseCtrl.value * 12),
           decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [ac.withOpacity(0.32), Colors.transparent]), border: Border.all(color: ac, width: 3.5), boxShadow: [BoxShadow(color: ac.withOpacity(0.38), blurRadius: 32)]),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(isConnecting ? Icons.sync : Icons.power_settings_new_rounded, size: 66, color: ac), const SizedBox(height: 8), Text(isConnecting ? 'AVTO-TANLASH...' : (isConnected ? 'ULANGAN' : 'ULANISH'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: ac))]),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(isConnecting ? Icons.sync : Icons.power_settings_new_rounded, size: 66, color: ac), const SizedBox(height: 8), Text(isConnecting ? stepText : (isConnected ? 'ULANGAN' : 'ULANISH'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: ac))]),
         ))),
         const SizedBox(height: 20),
         Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0xFF141B2D), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [
