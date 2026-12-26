@@ -57,7 +57,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         final s = await Socket.connect('1.1.1.1', 443, timeout: const Duration(milliseconds: 900));
         sw.stop(); s.destroy();
         if (mounted) setState(() => livePing = sw.elapsedMilliseconds);
-      } catch (_) { if (mounted) setState(() => livePing = 999); }
+      } catch (_) {
+        if (mounted) setState(() => livePing = 999);
+        if (serverLinks.length > 1 && !isConnecting) {
+          selectedIdx = (selectedIdx + 1) % serverLinks.length;
+          _toggleVpn().then((_) => _toggleVpn());
+        }
+      }
     });
   }
 
@@ -82,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         final d = jsonDecode(res.body);
         setState(() {
           isVip = d['is_vip'] ?? false; remDays = d['remaining_days'] ?? 0; remHours = d['remaining_hours'] ?? 0; botUrl = d['bot_url'] ?? botUrl;
-          serverLinks = List<String>.from(d['links'] ?? []).where((l) => l.startsWith('vless://')).toList();
+          serverLinks = List<String>.from(d['links'] ?? []);
           if (d['admob'] != null) { bannerId = d['admob']['banner_id'] ?? bannerId; interId = d['admob']['interstitial_id'] ?? interId; rewardId = d['admob']['rewarded_id'] ?? rewardId; }
         });
       }
@@ -95,6 +101,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     InterstitialAd.load(adUnitId: interId, request: const AdRequest(), adLoadCallback: InterstitialAdLoadCallback(onAdLoaded: (ad) => _interstitialAd = ad, onAdFailedToLoad: (_) {}));
     RewardedAd.load(adUnitId: rewardId, request: const AdRequest(), rewardedAdLoadCallback: RewardedAdLoadCallback(onAdLoaded: (ad) => _rewardedAd = ad, onAdFailedToLoad: (_) {}));
   }
+  String _nodeLabel(String l) {
+    if (l.contains('#JP_Tokyo')) return '🇯🇵 Yaponiya • Tokyo Edge';
+    if (l.contains('#KR_Seoul')) return '🇰🇷 Janubiy Koreya • Seoul';
+    if (l.contains('#CN_HongKong')) return '🇭🇰 Xitoy / Gonkong • Asia';
+    if (l.contains('#US_Alaska')) return '🇺🇸 Alyaska • North Edge';
+    if (l.contains('trycloudflare')) return '🚀 Cloudflare CDN Turbo';
+    if (l.startsWith('trojan://')) return '🛡 Trojan Reality (2087)';
+    if (l.startsWith('vmess://')) return '⚡ VMess WS CDN (2095)';
+    if (l.contains(':8443')) return '🇷🇺 RU Yandex Reality (8443)';
+    return '🌍 Global Reality (443)';
+  }
+
   Future<void> _toggleVpn() async {
     try {
       if (isConnected) {
@@ -184,7 +202,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               const Padding(padding: EdgeInsets.all(14), child: Text('SERVERNI TANLANG', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF00D2FF)))),
               ...List.generate(serverLinks.length, (i) {
                 final l = serverLinks[i];
-                final title = l.contains('trycloudflare') ? '🚀 Cloudflare CDN Turbo (Wi-Fi Filtrga qarshi)' : (l.contains(':8443') ? '🇷🇺 RU Yandex Reality (8443)' : '🌍 Global Reality (443)');
+                final title = _nodeLabel(l);
                 return ListTile(leading: Icon(selectedIdx == i ? Icons.radio_button_checked : Icons.radio_button_off, color: const Color(0xFF00F5D4)), title: Text(title), onTap: () { setState(() => selectedIdx = i); Navigator.pop(ctx); if (isConnected) { _toggleVpn().then((_) => _toggleVpn()); } });
               }),
               const SizedBox(height: 12),
