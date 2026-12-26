@@ -28,7 +28,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late final FlutterV2ray _v2;
   String deviceId = '', botUrl = 'tg://resolve?domain=Torchvpn_2026_bot', activeName = 'Reality Auto', stepText = '1. BOSHLANMOQDA...';
   bool isConnected = false, isConnecting = false, isVip = false, autoConnect = false, adBlockDns = true, bypassLocalBanks = true;
-  int remDays = 3, remHours = 0, livePing = 0;
+  int remDays = 3, remHours = 0, livePing = 0, selectedIdx = 0;
   Timer? _pingTimer;
   List<String> serverLinks = [];
   String bannerId = 'ca-app-pub-3940256099942544/6300978111', interId = 'ca-app-pub-3940256099942544/1033173712', rewardId = 'ca-app-pub-3940256099942544/5224354917';
@@ -54,7 +54,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if (!mounted) return;
       final sw = Stopwatch()..start();
       try {
-        final s = await Socket.connect(serverIp, 443, timeout: const Duration(milliseconds: 900));
+        final s = await Socket.connect('1.1.1.1', 443, timeout: const Duration(milliseconds: 900));
         sw.stop(); s.destroy();
         if (mounted) setState(() => livePing = sw.elapsedMilliseconds);
       } catch (_) { if (mounted) setState(() => livePing = 999); }
@@ -110,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Server havolasi kelmadi!')));
         return;
       }
-      String best = serverLinks.firstWhere((l) => l.contains(':8443'), orElse: () => serverLinks.first);
+      String best = (selectedIdx < serverLinks.length) ? serverLinks[selectedIdx] : serverLinks.first;
       final parsed = FlutterV2ray.parseFromURL(best);
       final cfg = jsonDecode(parsed.getFullConfiguration());
       cfg['dns'] = {'servers': ['1.1.1.1', '8.8.8.8']};
@@ -126,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       }
       setState(() {
         stepText = '3. YADRO YONMOQDA...';
-        activeName = best.contains(':8443') ? 'RU Yandex Reality' : 'Global Reality';
+        activeName = best.contains('trycloudflare') ? 'Cloudflare CDN Turbo' : (best.contains(':8443') ? 'RU Yandex Reality' : 'Global Reality');
       });
       await _v2.startV2Ray(
         remark: 'TORCH VPN',
@@ -177,10 +177,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(isConnecting ? Icons.sync : Icons.power_settings_new_rounded, size: 66, color: ac), const SizedBox(height: 8), Text(isConnecting ? stepText : (isConnected ? 'ULANGAN' : 'ULANISH'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: ac))]),
         ))),
         const SizedBox(height: 20),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0xFF141B2D), borderRadius: BorderRadius.circular(20)), child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(isConnected ? '🛡 $activeName' : '⚡ Reality Auto tayyor', style: const TextStyle(color: Colors.white70, fontSize: 13)),
-          if (true) ...[const SizedBox(width: 10), Icon(Icons.speed_rounded, size: 16, color: pc), const SizedBox(width: 4), Text(livePing > 0 ? '$livePing ms' : '...', style: TextStyle(color: pc, fontWeight: FontWeight.bold))],
-        ])),
+        GestureDetector(
+          onTap: () {
+            if (serverLinks.isEmpty) return;
+            showModalBottomSheet(context: context, backgroundColor: const Color(0xFF1C2541), shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))), builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, children: [
+              const Padding(padding: EdgeInsets.all(14), child: Text('SERVERNI TANLANG', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF00D2FF)))),
+              ...List.generate(serverLinks.length, (i) {
+                final l = serverLinks[i];
+                final title = l.contains('trycloudflare') ? '🚀 Cloudflare CDN Turbo (Wi-Fi Filtrga qarshi)' : (l.contains(':8443') ? '🇷🇺 RU Yandex Reality (8443)' : '🌍 Global Reality (443)');
+                return ListTile(leading: Icon(selectedIdx == i ? Icons.radio_button_checked : Icons.radio_button_off, color: const Color(0xFF00F5D4)), title: Text(title), onTap: () { setState(() => selectedIdx = i); Navigator.pop(ctx); if (isConnected) { _toggleVpn().then((_) => _toggleVpn()); } });
+              }),
+              const SizedBox(height: 12),
+            ]));
+          },
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0xFF141B2D), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white12)), child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(isConnected ? '🛡 $activeName ▾' : '⚡ Server tanlash (${serverLinks.length} ta) ▾', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            const SizedBox(width: 10), Icon(Icons.speed_rounded, size: 16, color: pc), const SizedBox(width: 4), Text(livePing > 0 ? '$livePing ms' : '...', style: TextStyle(color: pc, fontWeight: FontWeight.bold)),
+          ])),
+        ),
         const Spacer(),
         if (!isVip) Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6), child: SizedBox(width: double.infinity, height: 46, child: OutlinedButton.icon(onPressed: () { if (_rewardedAd != null) { _rewardedAd!.show(onUserEarnedReward: (_, __) => _syncServer(reward: true)); _rewardedAd = null; _loadAds(); } else { _loadAds(); } }, icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.amber), label: const Text("Reklama ko'rish (+1 soat)", style: TextStyle(color: Colors.white))))),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6), child: SizedBox(width: double.infinity, height: 46, child: ElevatedButton.icon(onPressed: () => launchUrl(Uri.parse(botUrl), mode: LaunchMode.externalApplication), icon: const Icon(Icons.telegram), label: const Text('OBUNANI UZAYTIRISH (BOT)'), style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1C2541), foregroundColor: const Color(0xFF00D2FF))))),
